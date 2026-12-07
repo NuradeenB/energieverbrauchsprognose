@@ -354,5 +354,25 @@
         "bandbreite_tag_14_kwh": 1563.3
       }
     }
+  },
+  "vorjahrestest": {
+    "trainiert_bis": "2024-10-31",
+    "testzeitraum": "2024-11-01 bis 2024-11-14",
+    "je_gruppe": {
+      "G01": {
+        "mae_modell_kwh": 37.7,
+        "mape_modell_prozent": 2.01,
+        "mae_baseline_kwh": 93.8,
+        "mape_baseline_prozent": 4.97,
+        "groesster_fehler_modell_kwh": 159.4
+      },
+      "G05": {
+        "mae_modell_kwh": 46.5,
+        "mape_modell_prozent": 1.83,
+        "mae_baseline_kwh": 617.0,
+        "mape_baseline_prozent": 22.06,
+        "groesster_fehler_modell_kwh": 150.5
+      }
+    }
   }
 }

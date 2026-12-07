@@ -60,6 +60,10 @@ def test_evaluation_details_are_written(results_dir):
     assert details["modellauswahl"]["gewaehlt"] in details["modellauswahl"]["kandidaten"]
     assert set(details["band_trefferquote_holdout_gemessenes_wetter"]["ist"]) >= set(REQUIRED_GROUPS)
     assert set(details["unsicherheit_prognosezeitraum"]["je_gruppe"]) == set(REQUIRED_GROUPS)
+    vorjahr = details["vorjahrestest"]
+    assert vorjahr["testzeitraum"] == "2024-11-01 bis 2024-11-14"
+    for group in REQUIRED_GROUPS:
+        assert vorjahr["je_gruppe"][group]["mae_modell_kwh"] < vorjahr["je_gruppe"][group]["mae_baseline_kwh"]
 
 
 def test_llm_tests_jsonl_format(dataset, model_error, tmp_path, monkeypatch):

@@ -27,7 +27,14 @@
 | RMSE – große Fehler stärker gewichtet (kWh) | 86,0 | **51,9** | 471,2 | **100,5** |
 | MAPE – mittlerer Fehler in % | 3,9 % | **2,6 %** | 20,8 % | **7,5 %** |
 
-**b) Unsicherheit** durch die Wetterprognose (Annahme: Temperaturfehler 1,0 °C an Tag 1 bis 3,5 °C an Tag 14):
+**b) Vorjahrestest:** derselbe Zeitraum ein Jahr früher – Training bis 31.10.2024, Prognose 01.–14.11.2024, Vergleich mit den echten Werten:
+
+| Kennzahl | Strom G01 Baseline | Strom G01 **Modell** | Gas G05 Baseline | Gas G05 **Modell** |
+|----------------------------------------|---------------:|---------------:|---------------:|---------------:|
+| MAE – mittlerer Fehler (kWh) | 93,8 | **37,7** | 617,0 | **46,5** |
+| MAPE – mittlerer Fehler in % | 5,0 % | **2,0 %** | 22,1 % | **1,8 %** |
+
+**c) Unsicherheit** durch die Wetterprognose (Annahme: Temperaturfehler 1,0 °C an Tag 1 bis 3,5 °C an Tag 14):
 
 | Kennzahl | Strom G01 | Gas G05 | Bedeutung |
 |-----------------------------------------|----------:|----------:|---------------------------------------|

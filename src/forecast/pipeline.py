@@ -6,8 +6,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from forecast import data
-from forecast.config import FORECAST_START, RESULTS_DIR, UNCERTAINTY_RUNS, WEATHER_ERROR_C
+from forecast import backtest, data
+from forecast.config import FORECAST_START, REQUIRED_GROUPS, RESULTS_DIR, UNCERTAINTY_RUNS, WEATHER_ERROR_C
 from forecast.evaluation import CANDIDATES, MODEL_NAME, PRODUCTION, FinalEvaluation
 from forecast.features import add_features
 from forecast.models import BASELINE_NAME
@@ -119,8 +119,32 @@ def write_details(final: FinalEvaluation, selection: pd.DataFrame, chosen: str,
             "verfahren": f"Monte-Carlo, {UNCERTAINTY_RUNS} Läufe: gestörte Wetterprognose + gezogener Backtest-Fehler",
             "je_gruppe": _uncertainty_summary(forecast_frame),
         },
+        "vorjahrestest": same_period_last_year(final),
     }
     _write_json("evaluation_details.json", details)
+
+
+def same_period_last_year(final: FinalEvaluation) -> dict:
+    """Erstes Validierungsfenster = gleicher Zeitraum ein Jahr vor der Prognose (gemessenes Wetter)."""
+    origin = final.validation["origin"].min()
+    window = final.validation[final.validation["origin"] == origin]
+    summary = backtest.summarize(window, REQUIRED_GROUPS, ["baseline", "modell"]).set_index(["gruppe", "verfahren"])
+    window = window[window["gruppe_id"].isin(REQUIRED_GROUPS)]
+    largest = (window["ist_kwh"] - window["modell_kwh"]).abs().groupby(window["gruppe_id"]).max()
+    return {
+        "trainiert_bis": f"{origin:%Y-%m-%d}",
+        "testzeitraum": f"{window['datum'].min():%Y-%m-%d} bis {window['datum'].max():%Y-%m-%d}",
+        "je_gruppe": {
+            group: {
+                "mae_modell_kwh": float(summary.at[(group, "modell"), "mae"]),
+                "mape_modell_prozent": float(summary.at[(group, "modell"), "mape_prozent"]),
+                "mae_baseline_kwh": float(summary.at[(group, "baseline"), "mae"]),
+                "mape_baseline_prozent": float(summary.at[(group, "baseline"), "mape_prozent"]),
+                "groesster_fehler_modell_kwh": round(float(largest[group]), 1),
+            }
+            for group in REQUIRED_GROUPS
+        },
+    }
 
 
 def _uncertainty_summary(forecast_frame: pd.DataFrame) -> dict[str, dict[str, float]]:

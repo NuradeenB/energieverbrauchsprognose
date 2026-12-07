@@ -118,6 +118,14 @@ rund 1 kWh/Tag genauer; zugunsten der Erklärbarkeit nicht übernommen (Wetterun
 | G05 (Gas) | 324,2 | **78,3** | 471,2 | **100,5** | 7,5 % |
 | Gesamt | 197,9 | **60,6** | 342,0 | **80,4** | 5,1 % |
 
+**Vorjahrestest** – derselbe Zeitraum ein Jahr vor der Prognose (Training bis 31.10.2024, Prognose 01.–14.11.2024,
+gemessenes Wetter; erstes Validierungsfenster):
+
+| Gruppe | Baseline MAE | Modell MAE | Baseline MAPE | Modell MAPE | größter Tagesfehler |
+|---|---:|---:|---:|---:|---:|
+| G01 (Strom) | 93,8 | **37,7** | 5,0 % | **2,0 %** | 159 kWh |
+| G05 (Gas) | 617,0 | **46,5** | 22,1 % | **1,8 %** | 151 kWh |
+
 ### Unsicherheit der Prognose (`src/forecast/uncertainty.py`)
 
 Die Kennzahlen oben gelten für gemessene Temperaturen. Die Zukunftsprognose beruht aber auf einer Wetterprognose.
@@ -144,7 +152,7 @@ November wird täglich geheizt; deshalb ist der erwartete Fehler für den Progno
 als im Holdout (201 kWh). **Für Gas ist die Wetterprognose die dominante Unsicherheitsquelle.**
 
 Dateien: `results/ergebnisse.csv` (28 Zeilen), `results/metrics.json` (Holdout), `results/llm_tests.jsonl`
-(7 Fälle), `results/evaluation_details.json` (Auswahl, Robustheit, Validierung, Trefferquoten, Wetter, Unsicherheit),
+(7 Fälle), `results/evaluation_details.json` (Auswahl, Robustheit, Validierung, Vorjahrestest, Trefferquoten, Wetter, Unsicherheit),
 `docs/prognose.png`.
 
 ## Qualitätssicherung
