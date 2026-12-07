@@ -19,13 +19,21 @@
 
 ## 3. Nachprüfbare Ergebnisse
 
-| Holdout, kWh/Tag | Baseline | Lösung | Bemerkung |
-|---|---:|---:|---|
-| MAE G01 / G05 | 66,1 / 324,2 | **42,1 / 78,3** | 7 × 14 Tage, nicht für Entscheidungen genutzt |
-| RMSE G01 / G05 | 86,0 / 471,2 | **51,9 / 100,5** | große Fehler stärker gewichtet |
-| MAE mit simulierter Wetterprognose | – | 52,1 / 200,6 | Annahme σ = 1,0 → 3,5 °C (Tag 1 → 14) |
-| Trefferquote Band mit Wetterfehler | – | 77 % / 73 % | Soll 80 %; Fehlerpool nur aus Validierung |
-| **Erwarteter Fehler 01.–14.11.** | – | **59,9 / 317,1** | Monte Carlo; im November heizt Gas täglich |
+**a) Genauigkeit** im Holdout (Jul–Okt 2025, 7 × 14 Tage, nicht für Entscheidungen genutzt) – Fehler je Tag, kleiner ist besser:
+
+| Kennzahl | Strom G01 Baseline | Strom G01 **Modell** | Gas G05 Baseline | Gas G05 **Modell** |
+|----------------------------------------|---------------:|---------------:|---------------:|---------------:|
+| MAE – mittlerer Fehler (kWh) | 66,1 | **42,1** | 324,2 | **78,3** |
+| RMSE – große Fehler stärker gewichtet (kWh) | 86,0 | **51,9** | 471,2 | **100,5** |
+| MAPE – mittlerer Fehler in % | 3,9 % | **2,6 %** | 20,8 % | **7,5 %** |
+
+**b) Unsicherheit** durch die Wetterprognose (Annahme: Temperaturfehler 1,0 °C an Tag 1 bis 3,5 °C an Tag 14):
+
+| Kennzahl | Strom G01 | Gas G05 | Bedeutung |
+|-----------------------------------------|----------:|----------:|---------------------------------------|
+| MAE mit simulierter Wetterprognose, Holdout (kWh) | 52,1 | 200,6 | Fehler, wenn das Wetter falsch vorhergesagt wird |
+| Trefferquote des 80-%-Bands, Holdout | 77 % | 73 % | Soll 80 %; Band eher knapp |
+| **Erwarteter Fehler 01.–14.11.2025 (kWh)** | **59,9** | **317,1** | Monte Carlo; im November wird täglich geheizt |
 
 **Fachliches Ergebnis** (`results/ergebnisse.csv`): G01 im Mittel 1.847 kWh/Tag (+2,0 % ggü. den letzten 14 Tagen), G05 2.514 kWh/Tag (+12,4 %); das 80-%-Band für G05 wächst von 553 kWh (Tag 1) auf 1.563 kWh (Tag 14). Bei G05 weichen die milden Tage 01., 06., 10.11. (≈ 10 °C, −23 bis −33 %) und die kühlsten Tage 05., 08., 09., 13., 14.11. (< 5 °C, +10 bis +19 %) um ≥ 10 % vom Mittel ab; G01 ohne auffällige Tage. Für Gas ist die Wetterprognose die dominante Unsicherheit.
 
