@@ -76,23 +76,23 @@ else (ja)
 endif
 
 |#fdf3e6|GenAI-Schicht|
-:Kontext bauen: nur berechnete Werte,
-Richtungen, auffällige Tage (JSON);
+:Fakten-Katalog bauen:
+ID → formatierter Wert;
 repeat
-  :LLM erzeugt Interpretation
-  im festen JSON-Schema;
+  :LLM schreibt Text mit
+  Platzhaltern {Fakt-ID}, keine Ziffern;
   |Prüfungen|
-  :Ausgabeprüfung: Zahlen belegt,
-  nur markierte Tage, keine Kausalwörter;
+  :Ausgabeprüfung: IDs gültig, keine Ziffern,
+  Gruppe passt, keine Kausalwörter;
 repeat while (Verstoß und erster Versuch?) is (ja, mit Prüfmeldungen)
 ->nein;
 if (Prüfung bestanden?) then (ja)
   |GenAI-Schicht|
-  :LLM-Text übernehmen;
+  :Python setzt geprüfte Werte ein;
 else (nein / LLM nicht erreichbar)
   |GenAI-Schicht|
   :Vorlagentext aus
-  denselben Zahlen;
+  denselben Fakten;
 endif
 
 |Fachanwender|

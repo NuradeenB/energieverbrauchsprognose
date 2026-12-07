@@ -37,9 +37,10 @@ def forecast(dataset: Dataset, groups: list[str], error: ModelError, seed: int =
     """14-Tage-Prognose des Produktionsmodells.
 
     Band (80 %) und erwarteter Fehler je Tag enthalten Modell- und Wetterprognosefehler (uncertainty.py).
+    Simuliert wird immer für alle Gruppen, damit das Band einer Gruppe nicht von der Auswahl abhängt.
     """
     check_groups(groups, dataset.groups)
-    future = dataset.future[dataset.future["gruppe_id"].astype(str).isin(groups)]
+    future = dataset.future
     check_forecast_inputs(future)
 
     model = CANDIDATES[PRODUCTION].make().fit(dataset.history)
@@ -49,8 +50,9 @@ def forecast(dataset: Dataset, groups: list[str], error: ModelError, seed: int =
 
     result = future[["gruppe_id", "energietraeger", "datum", "temperatur_c", "wochenende", "feiertag"]].copy()
     result["gruppe_id"] = result["gruppe_id"].astype(str)
-    result["prognose_kwh"] = point.round(1)
+    result["prognose_kwh"] = np.asarray(point).round(1)
     result[spread.columns] = spread.round(1)
+    result = result[result["gruppe_id"].isin(groups)]
 
     check_forecast_plausible(result, dataset.history)
     return result.reset_index(drop=True)

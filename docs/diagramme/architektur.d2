@@ -81,9 +81,9 @@ genai: "GenAI-Schicht · lokal, mit Guardrails" {
   class: layer
   style: {fill: "#fdf3e6"; stroke: "#e2b56f"}
   plausi: |md **Plausibilitätsprüfung**<br/>Wetter vollständig<br/>Werte im hist. Bereich | {class: guard}
-  kontext: |md **Kontext**<br/>nur berechnete Werte (JSON) | {class: box}
-  llm: |md **LLM · qwen3:14b (Ollama)**<br/>JSON-Schema · temperature 0 | {class: box}
-  ausgabe: |md **Ausgabeprüfung**<br/>Zahlen belegt · Tage markiert<br/>keine Kausalaussage | {class: guard}
+  kontext: |md **Fakten-Katalog**<br/>ID → geprüfter Wert | {class: box}
+  llm: |md **LLM · qwen3:14b (Ollama)**<br/>Text mit {Fakt-IDs}, keine Ziffern | {class: box}
+  ausgabe: |md **Ausgabeprüfung**<br/>IDs gültig · Gruppe passt<br/>keine Kausalaussage | {class: guard}
 }
 
 ergebnisse: "Ergebnisse" {
@@ -110,6 +110,6 @@ ml.unsicher -> genai.plausi
 genai.plausi -> genai.kontext: ok
 genai.kontext -> genai.llm -> genai.ausgabe
 genai.plausi -> ergebnisse.results
-genai.ausgabe -> ergebnisse.antwort: bestanden
+genai.ausgabe -> ergebnisse.antwort: bestanden · Werte einsetzen
 genai.ausgabe -> ergebnisse.vorlage: Verstoß {style.stroke-dash: 4}
 ergebnisse.vorlage -> ergebnisse.antwort

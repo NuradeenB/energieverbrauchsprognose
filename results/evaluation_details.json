@@ -344,14 +344,14 @@
     "verfahren": "Monte-Carlo, 200 Läufe: gestörte Wetterprognose + gezogener Backtest-Fehler",
     "je_gruppe": {
       "G01": {
-        "erwarteter_fehler_kwh": 59.9,
-        "bandbreite_tag_1_kwh": 136.1,
-        "bandbreite_tag_14_kwh": 236.6
+        "erwarteter_fehler_kwh": 60.9,
+        "bandbreite_tag_1_kwh": 146.3,
+        "bandbreite_tag_14_kwh": 259.6
       },
       "G05": {
-        "erwarteter_fehler_kwh": 317.1,
-        "bandbreite_tag_1_kwh": 553.1,
-        "bandbreite_tag_14_kwh": 1563.3
+        "erwarteter_fehler_kwh": 320.3,
+        "bandbreite_tag_1_kwh": 443.3,
+        "bandbreite_tag_14_kwh": 1490.2
       }
     }
   },

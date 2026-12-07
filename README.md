@@ -39,9 +39,9 @@ als PNG und SVG erzeugt (`brew install d2 plantuml`).
    ```
 6. **Qualitätssicherung:**
    ```bash
-   pytest                      # 71 Tests, ca. 25 s, ohne LLM
+   pytest                      # 83 Tests, ca. 25 s, ohne LLM
    pytest -m integration       # Integrationstest mit echtem LLM (Ollama)
-   pytest --cov=forecast       # Testabdeckung (96 %)
+   pytest --cov=forecast       # Testabdeckung (97 %)
    ruff check src tests        # Linting
    ```
 
@@ -49,8 +49,10 @@ als PNG und SVG erzeugt (`brew install d2 plantuml`).
 
 ### Daten (DuckDB, lokal)
 
-DuckDB als dokumentierte Alternative zu Snowflake/Databricks: reproduzierbar ohne Konto, Zugangsdaten oder Kosten.
-Das SQL ist ANSI-nah; für Snowflake würde `read_csv` durch `COPY INTO` aus einer Stage ersetzt.
+Die SQL-Verarbeitung läuft **bewusst lokal mit DuckDB**: Das Projekt soll ohne Konto, Zugangsdaten und
+Netzwerkzugriff in wenigen Minuten reproduzierbar sein. Ein Snowflake- oder Databricks-Zugang wurde nicht
+eingerichtet; die SQL-Logik ist so geschrieben, dass sie mit kleinen Anpassungen nach Snowflake übertragbar ist
+(siehe „Geplante Anbindung an Snowflake“).
 
 | Schritt | Inhalt |
 |---|---|
@@ -99,14 +101,30 @@ rund 1 kWh/Tag genauer; zugunsten der Erklärbarkeit nicht übernommen (Wetterun
 ### LLM: Grounding und Validierung
 
 - Die Anfrage wird **regelbasiert** ausgewertet (Gruppen-IDs, Datumsangaben); der Anfragetext erreicht das LLM nie.
-- Das LLM (qwen3:14b über Ollama, lokal, `temperature=0`) erhält nur berechnete Werte als JSON – Prognose,
-  80-%-Band je Tag, Holdout-MAE, erwarteter Fehler mit Wetterunsicherheit, vorberechnete Richtungsangaben, von Python
-  markierte auffällige Tage – und antwortet in einem festen JSON-Schema.
-- Jede Antwort wird geprüft: Jede Zahl muss einem übergebenen Wert auf 0 oder 1 Nachkommastelle gerundet entsprechen
-  (Datumsangaben ausgenommen), nur markierte Tage dürfen als auffällig genannt werden, keine kausalen Formulierungen
-  (u. a. „verursacht“, „weil“, „deshalb“, „Grund“). Bei Verstoß zweiter Versuch mit Prüfmeldungen, danach
-  deterministischer Vorlagentext.
+- **Fakten-IDs statt Zahlen** (`src/forecast/facts.py`): Python legt für jeden berechneten Wert einen Fakt mit
+  eindeutiger ID und fertig formatiertem Wert an, z. B. `G05.mittel_prognose` → „2.514 kWh“ oder
+  `G05.veraenderung_14_tage` → „12,4 % höher als in den letzten 14 Tagen“ (insgesamt 192 Fakten: allgemein, je Gruppe,
+  je Tag). Das LLM (qwen3:14b über Ollama, lokal, `temperature=0`) erhält nur diesen Katalog und schreibt **keine
+  Ziffern**, sondern Platzhalter wie `{G05.mittel_prognose}`. Das LLM formuliert, Python liefert die Zahlen.
+- Jede Antwort wird geprüft (`src/forecast/llm.py`): festes JSON-Schema mit Längengrenzen; jede ID existiert; keine
+  Ziffern außerhalb von Platzhaltern; jeder Satz mit Gruppenwerten nennt genau diese Gruppe (ein Satz über Gas darf
+  keinen Strom-Wert enthalten); die Zusammenfassung behandelt jede angefragte Gruppe; Richtungswörter („steigt“,
+  „höher“) nur über Fakten; keine kausalen Formulierungen („verursacht“, „weil“, „zurückzuführen“ …).
+- Erst nach bestandener Prüfung setzt Python die Werte ein; die genutzten IDs stehen als `datenreferenzen` in der
+  Antwort. Die Liste der auffälligen Tage erzeugt Python selbst. Bei Verstoß zweiter Versuch mit Prüfmeldungen,
+  danach Vorlagentext aus denselben Fakten.
 - Vor dem LLM: Plausibilitätsprüfung (Wetterdaten vollständig, Prognose im 0,5–1,5-fachen historischen Bereich).
+
+### Geplante Anbindung an Snowflake
+
+| Baustein | Lokal (umgesetzt) | Snowflake (geplant) |
+|---|---|---|
+| Laden | `read_csv(...)` in `sql/01_staging.sql` | interne Stage, `PUT` der CSV-Dateien, `COPY INTO verbrauch_raw FROM @stage FILE_FORMAT = (TYPE = CSV, SKIP_HEADER = 1)` |
+| Parameter | `SET VARIABLE` / `getvariable(...)` | Session-Variablen: `SET heizgrenze_c = 15;` und Zugriff über `$heizgrenze_c` |
+| Qualität, Modell-Input | `sql/02`, `sql/03` als Tabellen und View | gleiche Logik als Views; `median`, `regr_slope`, `regr_intercept` gibt es in Snowflake; `count(*) FILTER (WHERE …)` wird `COUNT_IF(…)`, Datumsdifferenz `DATEDIFF('day', …)` |
+| Python-Anbindung | `duckdb.connect()` in `src/forecast/data.py` | `snowflake-connector-python` bzw. Snowpark; nur `data.connect()` wird ausgetauscht, der Rest der Pipeline bleibt |
+| Zugangsdaten | keine | Umgebungsvariablen `SNOWFLAKE_ACCOUNT`, `SNOWFLAKE_USER`, `SNOWFLAKE_ROLE`, `SNOWFLAKE_WAREHOUSE`, `SNOWFLAKE_DATABASE`; Authentifizierung per Key-Pair statt Passwort |
+| Betrieb | manueller CLI-Aufruf | täglicher Snowflake Task: neue Daten laden, Prognose rechnen, Ergebnis in eine Tabelle `PROGNOSE` schreiben; Monitoring des MAE je Gruppe |
 
 ## Ergebnisse
 
@@ -129,15 +147,19 @@ gemessenes Wetter; erstes Validierungsfenster):
 ### Unsicherheit der Prognose (`src/forecast/uncertainty.py`)
 
 Die Kennzahlen oben gelten für gemessene Temperaturen. Die Zukunftsprognose beruht aber auf einer Wetterprognose.
-Band und erwarteter Fehler werden deshalb per **Monte-Carlo-Simulation** (200 Läufe) bestimmt: Je Lauf wird die
+Band und simulierte Unsicherheit werden deshalb per **Monte-Carlo-Simulation** (200 Läufe) bestimmt: Je Lauf wird die
 Temperatur gestört (Annahme σ = 1,0 °C an Tag 1 bis 3,5 °C an Tag 14; gleiche Störung für Gruppen einer Region),
 das Modell rechnet damit, und ein gezogener Backtest-Fehler der Gruppe kommt hinzu. Das 80-%-Band ist das
 10./90. Perzentil – es wächst mit dem Prognosetag.
 
-| 01.–14.11.2025 | erwarteter Fehler (MAE) | Bandbreite Tag 1 | Bandbreite Tag 14 |
+Für die 14 Zukunftstage gibt es keine Ist-Werte und deshalb **keinen gemessenen Fehler**. Die folgende Tabelle zeigt
+die **simulierte Unsicherheit**: die mittlere Abweichung, die aus Modellfehler und angenommenem Wetterfehler zu
+erwarten ist.
+
+| 01.–14.11.2025 | simulierte Unsicherheit (mittlere Abweichung) | Bandbreite Tag 1 | Bandbreite Tag 14 |
 |---|---:|---:|---:|
-| G01 (Strom) | 59,9 kWh/Tag | 136 kWh | 237 kWh |
-| G05 (Gas) | 317,1 kWh/Tag | 553 kWh | 1.563 kWh |
+| G01 (Strom) | 60,9 kWh/Tag | 146 kWh | 260 kWh |
+| G05 (Gas) | 320,3 kWh/Tag | 443 kWh | 1.490 kWh |
 
 **Prüfung im Holdout** mit simulierter, fehlerhafter Wetterprognose (5 je Fenster; Fehlerpool nur aus der
 Validierung):
@@ -148,7 +170,7 @@ Validierung):
 | G05 | 78,3 | 200,6 | 73 % |
 
 Im Holdout (Juli–Oktober) heizt Gas an vielen Tagen nicht – ein Temperaturfehler wirkt dort schwächer. Im
-November wird täglich geheizt; deshalb ist der erwartete Fehler für den Prognosezeitraum (317 kWh) deutlich höher
+November wird täglich geheizt; deshalb ist die simulierte Unsicherheit für den Prognosezeitraum (320 kWh) deutlich höher
 als im Holdout (201 kWh). **Für Gas ist die Wetterprognose die dominante Unsicherheitsquelle.**
 
 Dateien: `results/ergebnisse.csv` (28 Zeilen), `results/metrics.json` (Holdout), `results/llm_tests.jsonl`
@@ -164,8 +186,8 @@ Dateien: `results/ergebnisse.csv` (28 Zeilen), `results/metrics.json` (Holdout),
 | `test_models.py` | Kennzahlen, Baseline und Band an bekannten Rechenbeispielen; Ridge findet bekannten Heizeffekt |
 | `test_evaluation.py` | Auswahlregel, Auswahl bestätigt Produktionsmodell, Modell schlägt Baseline, Band-Trefferquote mit und ohne Wetterfehler |
 | `test_pipeline.py` | Prognoseformat; Ablehnung fehlender, verschobener oder doppelter Wetterdaten und unplausibler Werte; Grafik |
-| `test_uncertainty.py` | gleiche Wetterstörung je Region; Störung wächst von 1,0 auf 3,5 °C; Band enthält Prognose und wird breiter; erwarteter Fehler > Holdout-MAE; reproduzierbar |
-| `test_llm.py` | Ablehnung ohne LLM-Aufruf (auch ungültiges Datum); Anfragetext nie im Prompt; erfundene Zahlen und Kausalwörter werden erkannt, Datumsangaben nicht; Wiederholung; Rückfall bei Ausfall oder unerwarteter Antwort; kein NaN im Kontext |
+| `test_uncertainty.py` | gleiche Wetterstörung je Region; Störung wächst von 1,0 auf 3,5 °C; Band enthält Prognose und wird breiter; simulierte Unsicherheit > Holdout-MAE; reproduzierbar |
+| `test_llm.py` | Ablehnung ohne LLM-Aufruf (auch ungültiges Datum); Anfragetext nie im Prompt; Fakten deutsch formatiert und richtig zugeordnet; abgelehnt werden: unbekannte IDs, Ziffern außerhalb von Platzhaltern, Werte der falschen Gruppe, freie Richtungs- und Kausalwörter; Regressionstest „vertauschte Zahlen“; Wiederholung; Rückfall bei Ausfall oder unerwarteter Antwort; Vorlage besteht eigene Prüfung |
 | `test_outputs.py` | Pflichtformat von `ergebnisse.csv`, `metrics.json`, `llm_tests.jsonl` über die CLI; Fehlermeldung statt Traceback |
 | `test_llm_integration.py` | echte Antwort von qwen3:14b besteht alle Prüfungen (`-m integration`) |
 
@@ -185,10 +207,10 @@ Dateien: `results/ergebnisse.csv` (28 Zeilen), `results/metrics.json` (Holdout),
   (σ 1,0 → 3,5 °C) ersetzt.
 - Holdout umfasst Spätsommer/Herbst (Juli–Oktober), keinen Hochwinter.
 - Synthetische Daten, vereinfachter Feiertagskalender; Ausreißer ausgeschlossen, nicht fachlich geklärt.
-- Die Zahlenprüfung des LLM erkennt keine erfundenen Zahlen, die zufällig einem übergebenen Wert entsprechen (~5 %).
-- Band und erwarteter Fehler beruhen auf einem angenommenen Wetterprognosefehler; im Holdout trifft das Band
+- Band und simulierte Unsicherheit beruhen auf einem angenommenen Wetterprognosefehler; im Holdout trifft das Band
   73–77 % statt 80 % (eher knapp).
-- Die LLM-Prüfung kontrolliert Zahlen, Tage und Formulierungen, nicht jeden inhaltlichen Zusammenhang.
+- Die LLM-Prüfung sichert Werte, Gruppenzuordnung und Formulierungen ab; ob ein Satz inhaltlich sinnvoll gewichtet,
+  prüft sie nicht. Die Gruppenzuordnung arbeitet satzweise (ein Satz ohne Gruppennamen gilt der zuletzt genannten).
 
 ## Zeitaufwand und Hilfsmittel
 

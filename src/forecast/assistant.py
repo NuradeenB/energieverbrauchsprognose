@@ -9,7 +9,7 @@ from typing import Any
 
 import pandas as pd
 
-from forecast import llm, pipeline
+from forecast import facts, llm, pipeline
 from forecast.config import FORECAST_START, HORIZON_DAYS, NOTABLE_DEVIATION
 from forecast.uncertainty import ModelError
 from forecast.validation import ForecastError, check_forecast_plausible
@@ -53,8 +53,7 @@ def explain(forecast: pd.DataFrame, history: pd.DataFrame, error: ModelError) ->
     check_forecast_plausible(forecast, history)
     context = build_context(forecast, history, error)
     result = llm.interpret(context)
-    references = [f"{g['gruppe_id']}:{d['datum']}" for g in context["gruppen"] for d in g["tage"]]
-    return {"status": "ok", "kontext": context, **result, "datenreferenzen": references}
+    return {"status": "ok", "kontext": context, **result, "datenreferenzen": result["fakten"]}
 
 
 def build_context(forecast: pd.DataFrame, history: pd.DataFrame, error: ModelError) -> dict[str, Any]:
@@ -71,9 +70,9 @@ def build_context(forecast: pd.DataFrame, history: pd.DataFrame, error: ModelErr
             "energietraeger": part["energietraeger"].iloc[0],
             "mittel_prognose_kwh": round(mean, 1),
             "mittel_letzte_14_tage_ist_kwh": recent,
-            "veraenderung_zu_letzten_14_tagen": _change(mean, recent),
+            "veraenderung_zu_letzten_14_tagen": facts.change(mean, recent),
             "mittel_vorjahr_kwh": previous_year,
-            "veraenderung_zum_vorjahr": _change(mean, previous_year),
+            "veraenderung_zum_vorjahr": facts.change(mean, previous_year),
             "zusammenhang_temperatur": _temperature_relation(part),
             "backtest_mae_kwh": error.mae[group_id],
             "erwarteter_fehler_mit_wetterunsicherheit_kwh": round(float(part["erwarteter_fehler_kwh"].mean()), 1),
@@ -99,14 +98,6 @@ def build_context(forecast: pd.DataFrame, history: pd.DataFrame, error: ModelErr
         "auffaellig_definition": f"Abweichung von mindestens {NOTABLE_DEVIATION:.0%} vom Gruppenmittel der Prognose",
         "gruppen": groups,
     }
-
-
-def _change(value: float, reference: float | None) -> str:
-    if reference is None:
-        return "kein Vergleichswert verfügbar"
-    percent = (value / reference - 1) * 100
-    direction = "höher" if percent > 0 else "niedriger"
-    return f"{abs(percent):.1f} % {direction}"
 
 
 def _temperature_relation(part: pd.DataFrame) -> str:
