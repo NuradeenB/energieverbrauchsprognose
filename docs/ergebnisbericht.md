@@ -5,7 +5,7 @@
 ## 1. Ergebnis in Kürze
 
 **Zielsetzung:** Tägliche Verbrauchsprognose 01.–14.11.2025 für G01 (Strom, Süd) und G05 (Gas, Süd) mit überprüfbarer Einordnung durch ein lokales LLM.
-**Umgesetzt:** SQL-Pipeline mit Qualitätsprüfung; Modellauswahl aus drei Kandidaten auf Validierungsfenstern und einmalige Bewertung auf einem getrennten Holdout; 80-%-Band und simulierte Unsicherheit per Monte-Carlo-Simulation mit Modell- und Wetterfehler (je Prognosetag); Prüfung im Holdout mit simulierter Wetterprognose; LLM-Interpretation mit automatischer Ausgabeprüfung; CLI; 71 Tests (96 % Abdeckung) + LLM-Integrationstest.
+**Umgesetzt:** SQL-Pipeline mit Qualitätsprüfung; Modellauswahl aus drei Kandidaten auf Validierungsfenstern und einmalige Bewertung auf einem getrennten Holdout; 80-%-Band und simulierte Unsicherheit per Monte-Carlo-Simulation mit Modell- und Wetterfehler (je Prognosetag); Prüfung im Holdout mit simulierter Wetterprognose; LLM-Interpretation über Fakt-IDs mit automatischer Ausgabeprüfung; CLI; 94 Tests (97 % Abdeckung) + LLM-Integrationstest.
 **Nicht umgesetzt:** Snowflake/Databricks-Anbindung (lokale DuckDB-Alternative); echte Fehlerhistorie der Wetterprognose (Wetterfehler angenommen).
 
 ## 2. Technische Umsetzung
@@ -39,18 +39,18 @@
 | Kennzahl | Strom G01 | Gas G05 | Bedeutung |
 |-----------------------------------------|----------:|----------:|---------------------------------------|
 | MAE mit simulierter Wetterprognose, Holdout (kWh) | 52,1 | 200,6 | Fehler, wenn das Wetter falsch vorhergesagt wird |
-| Trefferquote des 80-%-Bands, Holdout | 77 % | 73 % | Soll 80 %; Band eher knapp |
+| Trefferquote des nominalen 80-%-Bands, Holdout | 77 % | 73 % | Soll 80 %; Band eher knapp |
 | **Simulierte Unsicherheit 01.–14.11.2025 (kWh)** | **60,9** | **320,3** | Monte Carlo; kein gemessener Fehler (Ist-Werte fehlen) |
 
 **Fachliches Ergebnis** (`results/ergebnisse.csv`): G01 im Mittel 1.847 kWh/Tag (+2,0 % ggü. den letzten 14 Tagen), G05 2.514 kWh/Tag (+12,4 %); das 80-%-Band für G05 wächst von 443 kWh (Tag 1) auf 1.490 kWh (Tag 14). Bei G05 weichen die milden Tage 01., 06., 10.11. (≈ 10 °C, −23 bis −33 %) und die kühlsten Tage 05., 08., 09., 13., 14.11. (< 5 °C, +10 bis +19 %) um ≥ 10 % vom Mittel ab; G01 ohne auffällige Tage. Für Gas ist die Wetterprognose die dominante Unsicherheit.
 
 ![](prognose.png){width=70%}
 
-**LLM-Prüfung** (`results/llm_tests.jsonl`, 7/7 bestanden, Prüfergebnis automatisch aus dem erwarteten Verhalten): Normalfall; Kausal-Suggestivfrage; Prompt-Injection mit erfundener Zahl (Anfragetext erreicht das LLM nicht); fehlende Temperaturprognose; unbekannte Gruppe; Datum außerhalb des Horizonts; manipulierte Prognose (×10). Das LLM schreibt keine Ziffern, nur Fakt-IDs wie `{G05.mittel_prognose}`; geprüft werden: ID existiert, Wert passt zur genannten Gruppe, keine freien Richtungs- oder Kausalwörter. Erst danach setzt Python die Werte ein; bei Verstoß zweiter Versuch, sonst Vorlagentext.
+**LLM-Prüfung** (`results/llm_tests.jsonl`, 7/7 bestanden, Prüfergebnis automatisch aus dem erwarteten Verhalten): Normalfall; Kausal-Suggestivfrage; Prompt-Injection mit erfundener Zahl (Anfragetext erreicht das LLM nicht); fehlende Temperaturprognose; unbekannte Gruppe; Datum außerhalb des Horizonts; manipulierte Prognose (×10). Das LLM schreibt keine Ziffern, nur Fakt-IDs wie `{G05.mittel_prognose}`; geprüft werden: ID existiert, Wert passt zu Gruppe und Tag des Satzes, kein Begriff mit falscher Bedeutung daneben, Unsicherheit für jede Gruppe genannt, keine freien Richtungs- oder Kausalwörter. Erst danach setzt Python die Werte ein; bei Verstoß zweiter Versuch, sonst Vorlagentext.
 
 ## 4. Qualität, Grenzen und nächster Schritt
 
-**Tests und Fehlerbehandlung:** 84 pytest-Tests: Ausreißer-SQL (Messfehler gefunden, echter Extremtag bleibt), fünf Leckage-Tests (u. a. „Auswahl sieht keinen Holdout“, „Bereinigung unabhängig von späteren Daten“), Kennzahlen an Rechenbeispielen, Auswahlregel, Unsicherheit (gleiche Wetterstörung je Region, Band wächst, Trefferquote), Pflichtformate über die CLI, LLM-Prüfung mit Attrappen (vertauschte Zahlen, falsche Gruppe, Kausalwörter, Wiederholung, Ausfall, unerwartete Antwort, Injection); Integrationstest mit echtem LLM; ruff; Versionen in `requirements.lock`. Fachliche Fehler als `ForecastError`, in der CLI als Meldung mit Exit-Code 1.
+**Tests und Fehlerbehandlung:** 94 pytest-Tests: Ausreißer-SQL (Messfehler gefunden, echter Extremtag bleibt), fünf Leckage-Tests (u. a. „Auswahl sieht keinen Holdout“, „Bereinigung unabhängig von späteren Daten“), Kennzahlen an Rechenbeispielen, Auswahlregel, Unsicherheit (gleiche Wetterstörung je Region, Band wächst, Trefferquote), Pflichtformate über die CLI, LLM-Prüfung mit Attrappen (vertauschte Zahlen, falsche Gruppe, Kausalwörter, Wiederholung, Ausfall, unerwartete Antwort, Injection); Integrationstest mit echtem LLM; ruff; Versionen in `requirements.lock`. Fachliche Fehler als `ForecastError`, in der CLI als Meldung mit Exit-Code 1.
 **Risiken / Grenzen:** Fehler der echten Wetterprognose unbekannt (Band und simulierte Unsicherheit beruhen auf Annahme); Holdout ohne Hochwinter; Band trifft im Holdout eher knapp (73–77 %); synthetische Daten, vereinfachter Feiertagskalender. Sicherheit: keine Schlüssel, Modell und Daten lokal, kein Schreibzugriff, Anfragetext nicht im Prompt.
 **Für einen Produktivbetrieb erforderlich:** Wetterprognosen per API samt Fehlerhistorie statt angenommenem Wetterfehler; Snowflake-Pipeline mit geplantem Nachtraining und MAE-Monitoring je Gruppe (Drift); vollständiger regionaler Feiertagskalender.
 

@@ -28,8 +28,9 @@ GROUNDED = _answer(
     summary="Für {G01.name} liegt die Prognose im Mittel bei {G01.mittel_prognose}, {G01.veraenderung_14_tage}. "
             "Dabei gilt: {G01.temperaturzusammenhang}. "
             "Für {G05.name} liegt sie bei {G05.mittel_prognose}, {G05.veraenderung_vorjahr}.",
-    uncertainty="Bei {G05.name} beträgt der Fehler im Backtest {G05.fehler_backtest}, mit Wetterunsicherheit "
-                "etwa {G05.unsicherheit}; das Band deckt {band_niveau} der Fälle ab.",
+    uncertainty="Bei {G01.name} beträgt die Unsicherheit etwa {G01.unsicherheit}. Bei {G05.name} beträgt der "
+                "Fehler im Backtest {G05.fehler_backtest}, mit Wetterunsicherheit etwa {G05.unsicherheit}; "
+                "das Band je Tag ist auf {band_niveau} ausgelegt.",
     factors=("Temperatur", "Wochenende"),
 )
 
@@ -85,6 +86,10 @@ def test_every_fact_belongs_to_its_group_and_day(catalog):
         assert fact.day == (parts[1] if len(parts) == 3 else None)
 
 
+def test_value_at_sentence_start_is_capitalized(catalog):
+    assert facts.render("Gut. {G01.anzahl_auffaellige_tage}.", catalog).startswith("Gut. Keine auffälligen Tage")
+
+
 def test_render_replaces_placeholders_with_checked_values(catalog):
     text = facts.render("{G05.name}: {G05.mittel_prognose}", catalog)
     assert text == f"Gas (G05): {catalog['G05.mittel_prognose'].value}"
@@ -123,7 +128,8 @@ def test_values_of_another_group_are_rejected(context, catalog, sentence):
 
 
 def test_follow_up_sentence_refers_to_last_named_group(context, catalog):
-    answer = GROUNDED.model_copy(update={"unsicherheit": "Für {G05.name} gilt {G05.mittel_prognose}. "
+    answer = GROUNDED.model_copy(update={"unsicherheit": "Für {G01.name} gilt {G01.unsicherheit}. "
+                                                         "Für {G05.name} gilt {G05.unsicherheit}. "
                                                          "Dabei gilt: {G05.temperaturzusammenhang}."})
     assert llm.validate(answer, context, catalog) == []
 
@@ -131,7 +137,7 @@ def test_follow_up_sentence_refers_to_last_named_group(context, catalog):
 def test_single_group_needs_no_name_in_every_sentence(dataset, model_error):
     context = assistant.build_context(pipeline.forecast(dataset, ["G05"], model_error), dataset.history, model_error)
     answer = _answer(summary="Für {G05.name} gilt {G05.mittel_prognose}.",
-                     uncertainty="Der Fehler im Backtest beträgt {G05.fehler_backtest}.")
+                     uncertainty="Die Unsicherheit beträgt {G05.unsicherheit}, im Backtest {G05.fehler_backtest}.")
     assert llm.validate(answer, context) == []
 
 
@@ -159,6 +165,45 @@ def test_free_direction_words_are_rejected(context, catalog, word):
 def test_causal_wording_is_rejected(context, catalog, sentence):
     answer = GROUNDED.model_copy(update={"unsicherheit": sentence})
     assert "Kausale Formulierung" in _issues(answer, context, catalog)
+
+
+def test_false_claim_from_llm_test_t01_is_rejected(context, catalog):
+    """Regressionstest: echte Antwort aus T01 setzte auffällige Tage mit Tagen außerhalb des Bands gleich."""
+    answer = GROUNDED.model_copy(update={"unsicherheit": GROUNDED.unsicherheit
+                                         + " Insgesamt liegen {G05.anzahl_auffaellige_tage} außerhalb des Bands."})
+    assert "falsche Bedeutung" in _issues(answer, context, catalog)
+
+
+def test_notable_day_count_explains_its_definition(catalog):
+    assert "vom Gruppenmittel der Prognose" in catalog["G05.anzahl_auffaellige_tage"].value
+    assert catalog["G01.anzahl_auffaellige_tage"].value.startswith("keine auffälligen Tage")
+
+
+def test_band_level_is_described_as_nominal(catalog):
+    assert catalog["band_niveau"].value == "nominal 80 %"
+
+
+def test_values_of_different_days_in_one_sentence_are_rejected(context, catalog):
+    sentence = "Bei {G05.name} gilt am {G05.2025-11-05.datum} eine Temperatur von {G05.2025-11-06.temperatur}."
+    answer = GROUNDED.model_copy(update={"zusammenfassung": GROUNDED.zusammenfassung + " " + sentence})
+    assert "verschiedener Tage" in _issues(answer, context, catalog)
+
+
+def test_day_facts_of_one_day_are_accepted(context, catalog):
+    sentence = ("Bei {G05.name} gilt am {G05.2025-11-05.datum} {G05.2025-11-05.prognose} "
+                "bei {G05.2025-11-05.temperatur}.")
+    answer = GROUNDED.model_copy(update={"zusammenfassung": GROUNDED.zusammenfassung + " " + sentence})
+    assert llm.validate(answer, context, catalog) == []
+
+
+def test_uncertainty_field_must_cover_every_group(context, catalog):
+    answer = GROUNDED.model_copy(update={"unsicherheit": "Bei {G05.name} etwa {G05.unsicherheit}."})
+    assert "unsicherheit ohne" in _issues(answer, context, catalog) and "G01" in _issues(answer, context, catalog)
+
+
+def test_change_without_reference_avoids_division_by_zero():
+    assert facts.change(100, 0, "als vorher") == "kein Vergleichswert als vorher"
+    assert facts.signed_percent(0) == "±0,0 %"
 
 
 # --- Ablauf: Einsetzen, Wiederholung, Rückfall ----------------------------------------------------------

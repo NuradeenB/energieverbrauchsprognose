@@ -7,9 +7,11 @@ Jede Antwort wird automatisch geprüft:
   2. Jede Fakt-ID existiert
   3. Keine Ziffern außerhalb von Platzhaltern – Zahlen kommen nur aus Fakten
   4. Fakten passen zum Satz: ein Satz mit Gruppenwerten nennt die Gruppe, ein Satz über Gas nutzt keine
-     Strom-Fakten, die Zusammenfassung behandelt jede angefragte Gruppe
-  5. Richtungen (höher, steigt …) nur über Fakten, nicht frei formuliert
-  6. Keine Kausalbehauptungen
+     Strom-Fakten, Tagesfakten eines Satzes gehören zum selben Tag, Fakten stehen nicht neben Begriffen,
+     die ihnen eine falsche Bedeutung geben (z. B. auffällige Tage ≠ Tage außerhalb des Bands)
+  5. Vollständigkeit: Zusammenfassung behandelt jede Gruppe, Unsicherheit nennt sie für jede Gruppe
+  6. Richtungen (höher, steigt …) nur über Fakten, nicht frei formuliert
+  7. Keine Kausalbehauptungen
 Danach setzt Python die geprüften Werte ein. Die Liste der auffälligen Tage erzeugt
 Python selbst – vollständig und ohne LLM. Besteht eine Antwort die Prüfung
 nicht, folgt ein zweiter Versuch mit den Prüfmeldungen, danach ein Vorlagentext.
@@ -39,6 +41,11 @@ DIRECTION_WORDS = (
 CAUSAL_PATTERN = re.compile(r"\b(?:" + "|".join(re.escape(w) for w in CAUSAL_WORDS) + r")\w*", re.IGNORECASE)
 DIRECTION_PATTERN = re.compile(r"\b(?:" + "|".join(DIRECTION_WORDS) + r")\w*", re.IGNORECASE)
 GROUP_ID = re.compile(r"\bG\d{2}\b")
+# Fakt-Art → Wortstämme, die im selben Satz eine falsche Bedeutung erzeugen
+MEANING_CONFLICTS = {
+    "anzahl_auffaellige_tage": ("band", "außerhalb", "ausreißer"),
+    "band_niveau": ("auffällig",),
+}
 SENTENCE_END = re.compile(r"(?<=[.!?;])\s+")
 
 SYSTEM_PROMPT = f"""Du bist Analyst bei einem Energieversorger und erläuterst eine Verbrauchsprognose.
@@ -57,7 +64,9 @@ Regeln:
   Vergleiche zwei Werte nicht selbst (nicht "X ist größer als Y"); nenne sie nur nebeneinander.
 - Beispiel: "Für {{G05.name}} liegt die Prognose im Mittel bei {{G05.mittel_prognose}}, {{G05.veraenderung_14_tage}}.
   Dabei gilt: {{G05.temperaturzusammenhang}}. Der Fehler im Backtest beträgt {{G05.fehler_backtest}}, mit
-  Wetterunsicherheit etwa {{G05.unsicherheit}}; das Band deckt {{band_niveau}} der Fälle ab."
+  Wetterunsicherheit etwa {{G05.unsicherheit}}; das Band je Tag ist auf {{band_niveau}} ausgelegt."
+- Das Feld "unsicherheit" nennt für JEDE Gruppe ihren Wert {{<Gruppe>.unsicherheit}}.
+- Ein Satz mit Tageswerten bezieht sich auf genau einen Tag; Werte verschiedener Tage stehen in getrennten Sätzen.
 - Die auffälligen Tage listet das System selbst. Du kannst ihre Zahl nennen ({{<Gruppe>.anzahl_auffaellige_tage}})
   und einzelne Tage über ihre Tagesfakten erwähnen, z. B. {{G05.2025-11-05.datum}} mit {{G05.2025-11-05.temperatur}}.
 - Beschreibe Zusammenhänge vorsichtig ("geht einher mit", "fällt zusammen mit").
@@ -123,6 +132,20 @@ def validate(result: Interpretation, context: dict[str, Any], facts: dict[str, F
     if mismatched:
         issues.append(f"Satz nennt nicht die Gruppe seiner Werte oder mischt Gruppen: {mismatched}")
 
+    mixed_days = [s for s in sentences if len(_days_in(s, facts)) > 1]
+    if mixed_days:
+        issues.append(f"Werte verschiedener Tage in einem Satz: {mixed_days}")
+
+    conflicts = [s for s in sentences if _meaning_conflict(s)]
+    if conflicts:
+        issues.append(f"Fakt steht neben einem Begriff, der ihm eine falsche Bedeutung gibt: {conflicts}")
+
+    covered = {facts[r].group for r in fact_catalog.referenced(result.unsicherheit) if r.endswith(".unsicherheit")
+               and r in facts}
+    uncovered = sorted({g["gruppe_id"] for g in context["gruppen"]} - covered)
+    if uncovered:
+        issues.append(f"Feld unsicherheit ohne {{<Gruppe>.unsicherheit}} für: {uncovered}")
+
     summarized = {facts[r].group for r in fact_catalog.referenced(result.zusammenfassung) if r in facts}
     missing = sorted({g["gruppe_id"] for g in context["gruppen"]} - summarized)
     if missing:
@@ -136,6 +159,16 @@ def validate(result: Interpretation, context: dict[str, Any], facts: dict[str, F
     if with_causal:
         issues.append(f"Kausale Formulierung in: {with_causal}")
     return issues
+
+
+def _days_in(sentence: str, facts: dict[str, Fact]) -> set[str]:
+    return {facts[r].day for r in fact_catalog.referenced(sentence) if r in facts and facts[r].day}
+
+
+def _meaning_conflict(sentence: str) -> bool:
+    words = fact_catalog.strip(sentence).lower()
+    kinds = {ref.rsplit(".", 1)[-1] for ref in fact_catalog.referenced(sentence)}
+    return any(stem in words for kind in kinds for stem in MEANING_CONFLICTS.get(kind, ()))
 
 
 def _sentences_with_foreign_values(text: str, context: dict[str, Any], facts: dict[str, Fact]) -> list[str]:
@@ -229,7 +262,7 @@ def template(context: dict[str, Any]) -> Interpretation:
         moegliche_einflussfaktoren=["Temperatur", "Wochenende und Feiertage"],
         unsicherheit=" ".join(
             f"{{{g}.name}}: Fehler bei gemessenem Wetter {{{g}.fehler_backtest}} je Tag, mit Unsicherheit der "
-            f"Wetterprognose etwa {{{g}.unsicherheit}}; das Band je Tag deckt {{band_niveau}} der Fälle ab."
+            f"Wetterprognose etwa {{{g}.unsicherheit}}; das Band je Tag ist auf {{band_niveau}} ausgelegt."
             for g in groups
         ),
     )

@@ -32,6 +32,22 @@ def test_missing_weather_is_rejected(dataset, model_error):
     assert error.value.typ == "fehlende_daten"
 
 
+def test_group_without_any_weather_rows_is_rejected(dataset, model_error):
+    """Regressionstest: fehlten alle Zukunftszeilen einer Gruppe, fiel sie still aus dem Ergebnis."""
+    future = dataset.future[dataset.future["gruppe_id"] != "G05"]
+    with pytest.raises(ForecastError) as error:
+        pipeline.forecast(replace(dataset, future=future), ["G01", "G05"], model_error)
+    assert error.value.typ == "fehlende_daten"
+    assert "G05" in str(error.value)
+
+
+def test_incomplete_other_group_does_not_block_request(dataset, model_error):
+    future = dataset.future.copy()
+    future.loc[future["gruppe_id"] == "G02", "temperatur_c"] = None
+    forecast = pipeline.forecast(replace(dataset, future=future), ["G05"], model_error)
+    assert set(forecast["gruppe_id"]) == {"G05"} and len(forecast) == HORIZON_DAYS
+
+
 @pytest.mark.parametrize("change", ["tag_fehlt", "verschoben", "doppelt"])
 def test_weather_forecast_for_wrong_period_is_rejected(dataset, model_error, change):
     future = dataset.future[dataset.future["gruppe_id"] == "G01"].copy()

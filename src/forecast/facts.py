@@ -23,7 +23,7 @@ GLOBAL_FACTS = ("zeitraum", "horizont", "band_niveau", "schwelle_auffaellig")
 MEANINGS = {
     "zeitraum": "Prognosezeitraum",
     "horizont": "Länge des Prognosezeitraums",
-    "band_niveau": "Wahrscheinlichkeit, mit der der echte Wert im Band liegt",
+    "band_niveau": "Nennniveau des Bands (10.–90. Perzentil der Simulation); kein garantierter Trefferanteil",
     "schwelle_auffaellig": "Abweichung vom Gruppenmittel, ab der ein Tag auffällig ist",
     "name": "Name der Gruppe mit Energieträger",
     "mittel_prognose": "mittlere Tagesprognose im Zeitraum",
@@ -34,7 +34,7 @@ MEANINGS = {
     "temperaturzusammenhang": "wie Temperatur und Prognose zusammen auftreten",
     "fehler_backtest": "mittlerer Fehler im Backtest bei gemessenem Wetter",
     "unsicherheit": "simulierte mittlere Abweichung inklusive Wetterprognosefehler",
-    "anzahl_auffaellige_tage": "Zahl der auffälligen Tage",
+    "anzahl_auffaellige_tage": "Zahl der auffälligen Tage mit Definition (Abweichung vom Gruppenmittel, nicht Band)",
     "datum": "Datum des Tages",
     "wochentag": "Wochentag",
     "prognose": "Tagesprognose",
@@ -59,12 +59,13 @@ def german(value: float, decimals: int = 0) -> str:
 
 def signed_percent(percent: float) -> str:
     """Prozent mit Vorzeichen, z. B. '+17,4 %' oder '−32,5 %'."""
-    return f"{'+' if percent > 0 else '−'}{german(abs(percent), 1)} %"
+    sign = "+" if percent > 0 else "−" if percent < 0 else "±"
+    return f"{sign}{german(abs(percent), 1)} %"
 
 
 def change(value: float, reference: float | None, compared_to: str = "") -> str:
     """Veränderung mit Richtung, z. B. '12,4 % höher als in den letzten 14 Tagen'."""
-    if reference is None:
+    if not reference:  # fehlt oder 0 – keine Division durch null
         return f"kein Vergleichswert {compared_to}".strip()
     percent = (value / reference - 1) * 100
     return f"{german(abs(percent), 1)} % {'höher' if percent > 0 else 'niedriger'} {compared_to}".strip()
@@ -75,7 +76,7 @@ def build(context: dict[str, Any]) -> dict[str, Fact]:
     facts = {
         "zeitraum": Fact(f"{_date(min(days))} bis {_date(max(days))}"),
         "horizont": Fact(f"{HORIZON_DAYS} Tage"),
-        "band_niveau": Fact(f"{round((BAND_QUANTILES[1] - BAND_QUANTILES[0]) * 100)} %"),
+        "band_niveau": Fact(f"nominal {round((BAND_QUANTILES[1] - BAND_QUANTILES[0]) * 100)} %"),
         "schwelle_auffaellig": Fact(f"{round(NOTABLE_DEVIATION * 100)} %"),
     }
     for g in context["gruppen"]:
@@ -92,7 +93,7 @@ def build(context: dict[str, Any]) -> dict[str, Fact]:
             "temperaturzusammenhang": g["zusammenhang_temperatur"],
             "fehler_backtest": _kwh(g["backtest_mae_kwh"], 1),
             "unsicherheit": _kwh(g["erwarteter_fehler_mit_wetterunsicherheit_kwh"], 1),
-            "anzahl_auffaellige_tage": str(g["anzahl_auffaellige_tage"]),
+            "anzahl_auffaellige_tage": _notable_count(g["anzahl_auffaellige_tage"]),
         }
         facts.update({f"{gid}.{key}": Fact(value, gid) for key, value in per_group.items()})
         for d in g["tage"]:
@@ -120,8 +121,13 @@ def strip(text: str) -> str:
     return PLACEHOLDER.sub(" ", text)
 
 
+SENTENCE_START = re.compile(r"(^|[.!?]\s+)([a-zäöü])")
+
+
 def render(text: str, facts: dict[str, Fact]) -> str:
-    return PLACEHOLDER.sub(lambda m: facts[m.group(1)].value, text)
+    """Platzhalter durch Werte ersetzen; ein Wert am Satzanfang beginnt groß."""
+    filled = PLACEHOLDER.sub(lambda m: facts[m.group(1)].value, text)
+    return SENTENCE_START.sub(lambda m: m.group(1) + m.group(2).upper(), filled)
 
 
 def catalog(facts: dict[str, Fact]) -> dict[str, str]:
@@ -131,6 +137,13 @@ def catalog(facts: dict[str, Fact]) -> dict[str, str]:
 
 def _kwh(value: float | None, decimals: int = 0) -> str:
     return "nicht verfügbar" if value is None else f"{german(value, decimals)} kWh"
+
+
+def _notable_count(count: int) -> str:
+    definition = f"Abweichung von mindestens {round(NOTABLE_DEVIATION * 100)} % vom Gruppenmittel der Prognose"
+    if count == 0:
+        return f"keine auffälligen Tage ({definition})"
+    return f"{count} auffällige{'r' if count == 1 else ''} Tag{'' if count == 1 else 'e'} ({definition})"
 
 
 def _date(iso: str) -> str:

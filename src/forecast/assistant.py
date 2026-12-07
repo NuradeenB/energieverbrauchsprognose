@@ -61,7 +61,7 @@ def build_context(forecast: pd.DataFrame, history: pd.DataFrame, error: ModelErr
     groups = []
     for group_id, part in forecast.groupby("gruppe_id"):
         mean = part["prognose_kwh"].mean()
-        deviation = (part["prognose_kwh"] / mean - 1) * 100
+        deviation = (part["prognose_kwh"] / mean - 1) * 100 if mean else part["prognose_kwh"] * 0.0
         recent = _recent_mean(history, group_id, part["datum"].min())
         previous_year = _previous_year_mean(history, group_id, part["datum"])
         notable = deviation.abs() >= NOTABLE_DEVIATION * 100

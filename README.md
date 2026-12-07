@@ -39,7 +39,7 @@ als PNG und SVG erzeugt (`brew install d2 plantuml`).
    ```
 6. **Qualitätssicherung:**
    ```bash
-   pytest                      # 83 Tests, ca. 25 s, ohne LLM
+   pytest                      # 94 Tests, ca. 25 s, ohne LLM
    pytest -m integration       # Integrationstest mit echtem LLM (Ollama)
    pytest --cov=forecast       # Testabdeckung (97 %)
    ruff check src tests        # Linting
@@ -108,12 +108,21 @@ rund 1 kWh/Tag genauer; zugunsten der Erklärbarkeit nicht übernommen (Wetterun
   Ziffern**, sondern Platzhalter wie `{G05.mittel_prognose}`. Das LLM formuliert, Python liefert die Zahlen.
 - Jede Antwort wird geprüft (`src/forecast/llm.py`): festes JSON-Schema mit Längengrenzen; jede ID existiert; keine
   Ziffern außerhalb von Platzhaltern; jeder Satz mit Gruppenwerten nennt genau diese Gruppe (ein Satz über Gas darf
-  keinen Strom-Wert enthalten); die Zusammenfassung behandelt jede angefragte Gruppe; Richtungswörter („steigt“,
-  „höher“) nur über Fakten; keine kausalen Formulierungen („verursacht“, „weil“, „zurückzuführen“ …).
+  keinen Strom-Wert enthalten); Tageswerte eines Satzes gehören zum selben Tag; ein Fakt steht nicht neben einem
+  Begriff, der ihm eine falsche Bedeutung gibt (z. B. „auffällige Tage“ neben „außerhalb des Bands“); die
+  Zusammenfassung behandelt jede Gruppe, das Feld `unsicherheit` nennt sie für jede Gruppe; Richtungswörter
+  („steigt“, „höher“) nur über Fakten; keine kausalen Formulierungen („verursacht“, „weil“, „zurückzuführen“ …).
+- Fakten beschreiben sich selbst: `G05.anzahl_auffaellige_tage` → „8 auffällige Tage (Abweichung von mindestens
+  10 % vom Gruppenmittel der Prognose)“, `band_niveau` → „nominal 80 %“.
 - Erst nach bestandener Prüfung setzt Python die Werte ein; die genutzten IDs stehen als `datenreferenzen` in der
   Antwort. Die Liste der auffälligen Tage erzeugt Python selbst. Bei Verstoß zweiter Versuch mit Prüfmeldungen,
   danach Vorlagentext aus denselben Fakten.
-- Vor dem LLM: Plausibilitätsprüfung (Wetterdaten vollständig, Prognose im 0,5–1,5-fachen historischen Bereich).
+- Vor dem LLM: Plausibilitätsprüfung (Wetterdaten für jede angefragte Gruppe vollständig – auch wenn eine Gruppe
+  ganz fehlt –, Prognose im 0,5–1,5-fachen historischen Bereich).
+- **Definition „auffälliger Tag“:** Tagesprognose weicht um mindestens 10 % vom Mittel der eigenen 14-Tage-Prognose
+  ab. Das zeigt, welche Tage *innerhalb des Zeitraums* herausstechen (bei Gas die kalten und milden Tage). Alternative
+  wäre ein Vergleich mit dem historisch üblichen Verbrauch derselben Jahreszeit; diese Information steckt bereits im
+  Fakt `veraenderung_vorjahr`.
 
 ### Geplante Anbindung an Snowflake
 
@@ -149,8 +158,9 @@ gemessenes Wetter; erstes Validierungsfenster):
 Die Kennzahlen oben gelten für gemessene Temperaturen. Die Zukunftsprognose beruht aber auf einer Wetterprognose.
 Band und simulierte Unsicherheit werden deshalb per **Monte-Carlo-Simulation** (200 Läufe) bestimmt: Je Lauf wird die
 Temperatur gestört (Annahme σ = 1,0 °C an Tag 1 bis 3,5 °C an Tag 14; gleiche Störung für Gruppen einer Region),
-das Modell rechnet damit, und ein gezogener Backtest-Fehler der Gruppe kommt hinzu. Das 80-%-Band ist das
-10./90. Perzentil – es wächst mit dem Prognosetag.
+das Modell rechnet damit, und ein gezogener Backtest-Fehler der Gruppe kommt hinzu. Das Band ist das
+10./90. Perzentil, also ein **nominales** 80-%-Band – es wächst mit dem Prognosetag. Wie oft es tatsächlich trifft,
+zeigt die Prüfung im Holdout unten (73–77 %).
 
 Für die 14 Zukunftstage gibt es keine Ist-Werte und deshalb **keinen gemessenen Fehler**. Die folgende Tabelle zeigt
 die **simulierte Unsicherheit**: die mittlere Abweichung, die aus Modellfehler und angenommenem Wetterfehler zu
@@ -185,9 +195,9 @@ Dateien: `results/ergebnisse.csv` (28 Zeilen), `results/metrics.json` (Holdout),
 | `test_leakage.py` | Merkmale ohne Zielwert, Lags ≥ Horizont, Backtest ignoriert Zukunft, Holdout nie in der Auswahl |
 | `test_models.py` | Kennzahlen, Baseline und Band an bekannten Rechenbeispielen; Ridge findet bekannten Heizeffekt |
 | `test_evaluation.py` | Auswahlregel, Auswahl bestätigt Produktionsmodell, Modell schlägt Baseline, Band-Trefferquote mit und ohne Wetterfehler |
-| `test_pipeline.py` | Prognoseformat; Ablehnung fehlender, verschobener oder doppelter Wetterdaten und unplausibler Werte; Grafik |
+| `test_pipeline.py` | Prognoseformat; Ablehnung fehlender, verschobener oder doppelter Wetterdaten, auch einer ganz fehlenden Gruppe (Regressionstest); unvollständige andere Gruppe blockiert die Anfrage nicht und unplausibler Werte; Grafik |
 | `test_uncertainty.py` | gleiche Wetterstörung je Region; Störung wächst von 1,0 auf 3,5 °C; Band enthält Prognose und wird breiter; simulierte Unsicherheit > Holdout-MAE; reproduzierbar |
-| `test_llm.py` | Ablehnung ohne LLM-Aufruf (auch ungültiges Datum); Anfragetext nie im Prompt; Fakten deutsch formatiert und richtig zugeordnet; abgelehnt werden: unbekannte IDs, Ziffern außerhalb von Platzhaltern, Werte der falschen Gruppe, freie Richtungs- und Kausalwörter; Regressionstest „vertauschte Zahlen“; Wiederholung; Rückfall bei Ausfall oder unerwarteter Antwort; Vorlage besteht eigene Prüfung |
+| `test_llm.py` | Ablehnung ohne LLM-Aufruf (auch ungültiges Datum); Anfragetext nie im Prompt; Fakten deutsch formatiert und richtig zugeordnet; abgelehnt werden: unbekannte IDs, Ziffern außerhalb von Platzhaltern, Werte der falschen Gruppe, freie Richtungs- und Kausalwörter; Regressionstests „vertauschte Zahlen“ und „T01: auffällige Tage = außerhalb des Bands“; Tageswerte verschiedener Tage; Unsicherheit für jede Gruppe; keine Division durch null; Wiederholung; Rückfall bei Ausfall oder unerwarteter Antwort; Vorlage besteht eigene Prüfung |
 | `test_outputs.py` | Pflichtformat von `ergebnisse.csv`, `metrics.json`, `llm_tests.jsonl` über die CLI; Fehlermeldung statt Traceback |
 | `test_llm_integration.py` | echte Antwort von qwen3:14b besteht alle Prüfungen (`-m integration`) |
 

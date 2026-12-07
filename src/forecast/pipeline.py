@@ -12,7 +12,7 @@ from forecast.evaluation import CANDIDATES, MODEL_NAME, PRODUCTION, FinalEvaluat
 from forecast.features import add_features
 from forecast.models import BASELINE_NAME
 from forecast.uncertainty import ModelError, prediction_interval
-from forecast.validation import check_forecast_inputs, check_forecast_plausible, check_groups
+from forecast.validation import check_forecast_inputs, check_forecast_plausible, check_groups, complete_groups
 
 
 @dataclass
@@ -37,11 +37,12 @@ def forecast(dataset: Dataset, groups: list[str], error: ModelError, seed: int =
     """14-Tage-Prognose des Produktionsmodells.
 
     Band (80 %) und erwarteter Fehler je Tag enthalten Modell- und Wetterprognosefehler (uncertainty.py).
-    Simuliert wird immer für alle Gruppen, damit das Band einer Gruppe nicht von der Auswahl abhängt.
+    Simuliert wird für alle Gruppen mit vollständigen Eingaben, damit das Band einer Gruppe nicht von der
+    Auswahl abhängt.
     """
     check_groups(groups, dataset.groups)
-    future = dataset.future
-    check_forecast_inputs(future)
+    check_forecast_inputs(dataset.future, groups)
+    future = dataset.future[dataset.future["gruppe_id"].astype(str).isin(complete_groups(dataset.future))]
 
     model = CANDIDATES[PRODUCTION].make().fit(dataset.history)
     point = model.predict(future)

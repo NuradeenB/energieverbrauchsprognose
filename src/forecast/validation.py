@@ -28,21 +28,40 @@ def check_groups(groups: list[str], available: set[str]) -> None:
         )
 
 
-def check_forecast_inputs(future: pd.DataFrame) -> None:
-    """Wetter- und Kalenderwerte müssen für jeden Prognosetag vollständig sein."""
-    required = ["temperatur_c", "wochenende", "feiertag"]
-    missing = future[future[required].isna().any(axis=1)]
+REQUIRED_INPUTS = ["temperatur_c", "wochenende", "feiertag"]
+
+
+def check_forecast_inputs(future: pd.DataFrame, groups: list[str]) -> None:
+    """Wetter- und Kalenderwerte müssen für jede angefragte Gruppe und jeden Prognosetag vollständig sein."""
+    future = future[future["gruppe_id"].astype(str).isin(groups)]
+    absent = sorted(set(groups) - set(future["gruppe_id"].astype(str)))
+    if absent:
+        raise ForecastError("fehlende_daten", f"Keine Wetterprognose für: {', '.join(absent)}.")
+
+    missing = future[future[REQUIRED_INPUTS].isna().any(axis=1)]
     if not missing.empty:
         cases = ", ".join(f"{r.gruppe_id} {r.datum:%Y-%m-%d}" for r in missing.itertuples())
         raise ForecastError("fehlende_daten", f"Wetterprognose unvollständig für: {cases}.")
 
-    expected = set(pd.date_range(FORECAST_START, periods=HORIZON_DAYS))
     for group, dates in future.groupby(future["gruppe_id"].astype(str))["datum"]:
-        if len(dates) != HORIZON_DAYS or set(dates) != expected:
+        if not _covers_horizon(dates):
             raise ForecastError(
                 "fehlende_daten",
                 f"Wetterprognose für {group} deckt nicht genau {FORECAST_START} + {HORIZON_DAYS} Tage ab.",
             )
+
+
+def complete_groups(future: pd.DataFrame) -> list[str]:
+    """Gruppen mit vollständigen Eingaben für alle Prognosetage."""
+    ids = future["gruppe_id"].astype(str)
+    return sorted(
+        group for group, part in future.groupby(ids)
+        if not part[REQUIRED_INPUTS].isna().any().any() and _covers_horizon(part["datum"])
+    )
+
+
+def _covers_horizon(dates: pd.Series) -> bool:
+    return len(dates) == HORIZON_DAYS and set(dates) == set(pd.date_range(FORECAST_START, periods=HORIZON_DAYS))
 
 
 def check_forecast_plausible(forecast: pd.DataFrame, history: pd.DataFrame) -> None:
