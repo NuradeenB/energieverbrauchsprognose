@@ -36,7 +36,7 @@ def load_dataset() -> Dataset:
 def forecast(dataset: Dataset, groups: list[str], error: ModelError, seed: int = 0) -> pd.DataFrame:
     """14-Tage-Prognose des Produktionsmodells.
 
-    Band (80 %) und erwarteter Fehler je Tag enthalten Modell- und Wetterprognosefehler (uncertainty.py).
+    Band (80 %) und simulierte Unsicherheit je Tag enthalten Modell- und Wetterprognosefehler (uncertainty.py).
     Simuliert wird für alle Gruppen mit vollständigen Eingaben, damit das Band einer Gruppe nicht von der
     Auswahl abhängt.
     """
@@ -155,7 +155,7 @@ def _uncertainty_summary(forecast_frame: pd.DataFrame) -> dict[str, dict[str, fl
     summary = {}
     for group, part in forecast_frame.assign(bandbreite=width).groupby("gruppe_id"):
         summary[group] = {
-            "erwarteter_fehler_kwh": round(float(part["erwarteter_fehler_kwh"].mean()), 1),
+            "simulierte_unsicherheit_kwh": round(float(part["simulierte_unsicherheit_kwh"].mean()), 1),
             "bandbreite_tag_1_kwh": round(float(part["bandbreite"].iloc[0]), 1),
             "bandbreite_tag_14_kwh": round(float(part["bandbreite"].iloc[-1]), 1),
         }

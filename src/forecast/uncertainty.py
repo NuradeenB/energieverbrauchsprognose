@@ -3,7 +3,7 @@
 Je Simulationslauf wird die Temperatur der Wetterprognose gestört (Fehler wächst mit dem
 Prognosetag, gleiche Störung für alle Gruppen einer Region), das Modell rechnet damit eine
 Prognose, und ein zufällig gezogener Backtest-Fehler der Gruppe kommt hinzu. Aus allen Läufen
-ergeben sich das 80-%-Band je Tag und der erwartete absolute Fehler.
+ergeben sich das nominale 80-%-Band je Tag und die simulierte Unsicherheit (mittlere absolute Abweichung).
 """
 
 from dataclasses import dataclass
@@ -54,7 +54,7 @@ def perturb_weather(frame: pd.DataFrame, origin: pd.Timestamp, rng: np.random.Ge
 
 def prediction_interval(model: Forecaster, frame: pd.DataFrame, point: np.ndarray, error: ModelError,
                         origin: pd.Timestamp, rng: np.random.Generator, runs: int = UNCERTAINTY_RUNS) -> pd.DataFrame:
-    """Band (10./90. Perzentil) und erwarteter absoluter Fehler je Zeile von `frame` (Prognose ab `origin`)."""
+    """Band (10./90. Perzentil) und simulierte Unsicherheit je Zeile von `frame` (Prognose ab `origin`)."""
     simulated = perturb_weather(frame, origin, rng, runs)
     outcomes = np.array(model.predict(simulated), dtype=float).reshape(runs, len(frame))  # beschreibbare Kopie
 
@@ -67,5 +67,5 @@ def prediction_interval(model: Forecaster, frame: pd.DataFrame, point: np.ndarra
     return pd.DataFrame({
         "untergrenze_kwh": lower,
         "obergrenze_kwh": upper,
-        "erwarteter_fehler_kwh": np.abs(outcomes - point).mean(axis=0),
+        "simulierte_unsicherheit_kwh": np.abs(outcomes - point).mean(axis=0),
     }, index=frame.index)

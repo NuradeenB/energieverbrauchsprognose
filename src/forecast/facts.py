@@ -92,7 +92,7 @@ def build(context: dict[str, Any]) -> dict[str, Fact]:
             "veraenderung_vorjahr": change(mean, g["mittel_vorjahr_kwh"], "als im gleichen Zeitraum des Vorjahres"),
             "temperaturzusammenhang": g["zusammenhang_temperatur"],
             "fehler_backtest": _kwh(g["backtest_mae_kwh"], 1),
-            "unsicherheit": _kwh(g["erwarteter_fehler_mit_wetterunsicherheit_kwh"], 1),
+            "unsicherheit": _kwh(g["simulierte_unsicherheit_kwh"], 1),
             "anzahl_auffaellige_tage": _notable_count(g["anzahl_auffaellige_tage"]),
         }
         facts.update({f"{gid}.{key}": Fact(value, gid) for key, value in per_group.items()})

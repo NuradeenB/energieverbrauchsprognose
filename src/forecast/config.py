@@ -24,7 +24,7 @@ BAND_QUANTILES = (0.1, 0.9)  # empirisches 80-%-Band
 # Prognosefehlers in °C an Tag 1 bzw. Tag 14, linear dazwischen.
 WEATHER_ERROR_C = (1.0, 3.5)
 SENSITIVITY_RUNS = 5      # simulierte Wetterprognosen je Holdout-Fenster
-UNCERTAINTY_RUNS = 200    # Monte-Carlo-Läufe für Band und erwarteten Fehler
+UNCERTAINTY_RUNS = 200    # Monte-Carlo-Läufe für Band und simulierte Unsicherheit
 
 # Heizgrenztemperatur für Heizgradtage (VDI 3807 / DIN 4108: 15 °C)
 HEATING_BASE_C = 15.0

@@ -226,11 +226,11 @@ Dateien: `results/ergebnisse.csv` (28 Zeilen), `results/metrics.json` (Holdout),
 
 | Block | Zeit (ca.) |
 |---|---:|
-| Daten und SQL | 1,0 h |
-| ML-Modell und Evaluation | 1,5 h |
-| Generative AI und Integration | 1,5 h |
-| Tests, Dokumentation | 1,0 h |
-| **Gesamt** | **5,0 h** |
+| Daten und SQL | 1,5 h |
+| ML-Modell und Evaluation | 2,5 h |
+| Generative AI und Integration | 2,0 h |
+| Tests, Dokumentation | 2,0 h |
+| **Gesamt** | **8,0 h** |
 
 Eingesetzte Hilfsmittel: Ollama mit qwen3:14b (lokal, Laufzeitkomponente); Claude Code (Anthropic) als
 Coding-Assistent bei Umsetzung und Dokumentation.

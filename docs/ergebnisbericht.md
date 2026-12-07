@@ -1,6 +1,6 @@
 # Prognose des Energieverbrauchs – Ergebnisbericht
 
-**Aufgabe:** B · **Name:** Nuradden Besher · **Aufwand:** ca. 5 Stunden · **Abgabe:** 07.12.2026
+**Aufgabe:** B · **Name:** Nuradden Besher · **Aufwand:** ca. 8 Stunden · **Abgabe:** 07.12.2026
 
 ## 1. Ergebnis in Kürze
 
@@ -56,6 +56,6 @@
 
 ## 5. Zeitaufwand und eingesetzte Hilfsmittel
 
-**Gesamtaufwand:** ca. 5 Stunden.
+**Gesamtaufwand:** ca. 8 Stunden.
 
 **Verwendete externe Modelle / Dienste / AI-Coding-Hilfen:** Ollama + qwen3:14b (lokal, Laufzeit); Claude Code (Anthropic) als Coding-Assistent.

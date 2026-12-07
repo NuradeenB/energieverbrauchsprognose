@@ -1,4 +1,4 @@
-"""Unsicherheit der Zukunftsprognose: gestörtes Wetter, Band je Prognosetag, erwarteter Fehler."""
+"""Unsicherheit der Zukunftsprognose: gestörtes Wetter, Band je Prognosetag, simulierte Unsicherheit."""
 
 import numpy as np
 import pandas as pd
@@ -45,7 +45,7 @@ def test_band_contains_forecast_and_widens_over_horizon(forecast):
 
 def test_expected_error_includes_weather_uncertainty(forecast, model_error):
     """Im November wirkt jedes Grad Wetterfehler voll auf den Gasverbrauch."""
-    expected = forecast.groupby("gruppe_id")["erwarteter_fehler_kwh"].mean()
+    expected = forecast.groupby("gruppe_id")["simulierte_unsicherheit_kwh"].mean()
     assert expected["G05"] > 2 * model_error.mae["G05"]
     assert expected["G01"] > model_error.mae["G01"]
 

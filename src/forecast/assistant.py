@@ -75,7 +75,7 @@ def build_context(forecast: pd.DataFrame, history: pd.DataFrame, error: ModelErr
             "veraenderung_zum_vorjahr": facts.change(mean, previous_year),
             "zusammenhang_temperatur": _temperature_relation(part),
             "backtest_mae_kwh": error.mae[group_id],
-            "erwarteter_fehler_mit_wetterunsicherheit_kwh": round(float(part["erwarteter_fehler_kwh"].mean()), 1),
+            "simulierte_unsicherheit_kwh": round(float(part["simulierte_unsicherheit_kwh"].mean()), 1),
             "anzahl_auffaellige_tage": int(notable.sum()),
             "tage": [
                 {
