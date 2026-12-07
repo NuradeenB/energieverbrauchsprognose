@@ -1,0 +1,104 @@
+@startuml ablauf
+' UML-Aktivitätsdiagramm: eine Anfrage von der Eingabe bis zur geprüften Antwort
+' Erzeugen: docs/diagramme/build.sh   (PlantUML)
+
+!theme plain
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ArrowColor #5f6b7a
+skinparam ArrowFontColor #4a5560
+skinparam ArrowFontSize 11
+skinparam ActivityBorderColor #5f6b7a
+skinparam ActivityBackgroundColor #ffffff
+skinparam ActivityDiamondBorderColor #c25b5b
+skinparam ActivityDiamondBackgroundColor #fbeeee
+skinparam ActivityDiamondFontSize 12
+skinparam SwimlaneBorderColor #c9cfd6
+skinparam SwimlaneTitleFontStyle bold
+skinparam SwimlaneTitleFontSize 14
+skinparam NoteBackgroundColor #fffbea
+skinparam NoteBorderColor #e2c46f
+skinparam TitleFontSize 20
+skinparam TitleFontStyle bold
+
+title Prognose des Energieverbrauchs · Ablauf einer Anfrage
+
+|#f1f3f5|Fachanwender|
+start
+:Frage stellen
+""python -m forecast frage "…"""";
+
+|#fbeeee|Prüfungen|
+:Anfrage regelbasiert auswerten
+(Gruppen-IDs, Datumsangaben);
+if (Gruppe bekannt und
+Datum im Prognosezeitraum?) then (nein)
+  :Ablehnung
+  **ungueltige_eingabe**;
+  stop
+else (ja)
+endif
+
+|#e8f0fa|Datenschicht (SQL)|
+:CSV-Dateien laden und typisieren;
+:Qualität prüfen:
+Lücken, Duplikate,
+Ausreißer temperaturbereinigt;
+:Wetterprognose per Region
+an die Gruppen hängen;
+
+|Prüfungen|
+if (Wetterprognose für alle
+14 Tage vollständig?) then (nein)
+  :Ablehnung
+  **fehlende_daten**;
+  stop
+else (ja)
+endif
+
+|#e9f5ec|ML-Schicht|
+:Backtest in 26 Zeitfenstern
+→ Fehlerpool und Holdout-MAE;
+:Ridge-Modell auf allen Daten
+bis 31.10.2025 trainieren;
+:Prognose 01.–14.11.2025;
+:Monte Carlo (200 Läufe):
+Wetter stören + Modellfehler
+→ 80-%-Band, erwarteter Fehler;
+
+|Prüfungen|
+if (Prognose plausibel?) then (nein)
+  :Ablehnung
+  **unplausibel**;
+  stop
+else (ja)
+endif
+
+|#fdf3e6|GenAI-Schicht|
+:Kontext bauen: nur berechnete Werte,
+Richtungen, auffällige Tage (JSON);
+repeat
+  :LLM erzeugt Interpretation
+  im festen JSON-Schema;
+  |Prüfungen|
+  :Ausgabeprüfung: Zahlen belegt,
+  nur markierte Tage, keine Kausalwörter;
+repeat while (Verstoß und erster Versuch?) is (ja, mit Prüfmeldungen)
+->nein;
+if (Prüfung bestanden?) then (ja)
+  |GenAI-Schicht|
+  :LLM-Text übernehmen;
+else (nein / LLM nicht erreichbar)
+  |GenAI-Schicht|
+  :Vorlagentext aus
+  denselben Zahlen;
+endif
+
+|Fachanwender|
+:Antwort erhalten:
+Prognose, Band, auffällige Tage,
+geprüfte Erklärung;
+stop
+
+@enduml

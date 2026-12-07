@@ -1,0 +1,115 @@
+# Architektur: Prognose des Energieverbrauchs
+# Erzeugen: docs/diagramme/build.sh   (D2, https://d2lang.com)
+# Schichten von oben (Anfrage) nach unten (Ergebnis); je Schicht vier bündige Spalten.
+
+vars: {
+  d2-config: {
+    pad: 30
+  }
+}
+
+classes: {
+  layer: {
+    grid-columns: 4
+    horizontal-gap: 90
+    vertical-gap: 20
+    style: {border-radius: 10; font-size: 18; bold: true; stroke-width: 2}
+  }
+  box: {
+    shape: rectangle
+    width: 250
+    height: 74
+    style: {fill: "#ffffff"; stroke: "#5f6b7a"; border-radius: 8; font-size: 15; stroke-width: 2}
+  }
+  guard: {
+    shape: rectangle
+    width: 250
+    height: 74
+    style: {fill: "#fbeeee"; stroke: "#c25b5b"; border-radius: 8; font-size: 15; stroke-width: 2}
+  }
+  dark: {
+    shape: rectangle
+    width: 250
+    height: 74
+    style: {fill: "#2f3e4e"; stroke: "#2f3e4e"; font-color: "#ffffff"; border-radius: 8; font-size: 15}
+  }
+  spacer: {
+    width: 250
+    height: 74
+    style: {opacity: 0}
+    label: ""
+  }
+}
+
+title: "Prognose des Energieverbrauchs · Systemarchitektur" {
+  near: top-center
+  shape: text
+  style: {font-size: 26; bold: true; font-color: "#1f2933"}
+}
+
+grid-rows: 5
+vertical-gap: 55
+
+schnittstelle: "Schnittstelle" {
+  class: layer
+  style: {fill: "#f1f3f5"; stroke: "#c9cfd6"}
+  frei: {class: spacer}
+  nutzer: |md **Fachanwender**<br/>Energiebeschaffung | {class: dark}
+  cli: |md **CLI**<br/>python -m forecast … | {class: box}
+  anfrage: |md **Anfrageprüfung**<br/>regelbasiert: Gruppe, Datum | {class: guard}
+}
+
+daten: "Datenschicht · DuckDB / SQL" {
+  class: layer
+  style: {fill: "#e8f0fa"; stroke: "#8fb1dc"}
+  csv: |md **CSV-Dateien**<br/>Verbrauch · Wetterprognose | {class: box}
+  staging: |md **01 Staging**<br/>Typisierung | {class: box}
+  quali: |md **02 Qualität**<br/>Lücken · Duplikate · Ausreißer<br/>(temperaturbereinigt) | {class: box}
+  input: |md **03 Modell-Input**<br/>Historie + Wetter je Region | {class: box}
+}
+
+ml: "ML-Schicht · Python" {
+  class: layer
+  style: {fill: "#e9f5ec"; stroke: "#8cc79c"}
+  unsicher: |md **Unsicherheit**<br/>Monte Carlo · 200 Läufe<br/>Fehlerpool + Wetterfehler | {class: box}
+  modell: |md **Prognosemodell**<br/>Ridge-Regression je Gruppe | {class: box}
+  eval: |md **Evaluation**<br/>Rolling Origin · Modellauswahl<br/>Validierung 19 · Holdout 7 | {class: box}
+  features: |md **Features**<br/>Temperatur · Heizgradtage<br/>Kalender · Jahreszeit | {class: box}
+}
+
+genai: "GenAI-Schicht · lokal, mit Guardrails" {
+  class: layer
+  style: {fill: "#fdf3e6"; stroke: "#e2b56f"}
+  plausi: |md **Plausibilitätsprüfung**<br/>Wetter vollständig<br/>Werte im hist. Bereich | {class: guard}
+  kontext: |md **Kontext**<br/>nur berechnete Werte (JSON) | {class: box}
+  llm: |md **LLM · qwen3:14b (Ollama)**<br/>JSON-Schema · temperature 0 | {class: box}
+  ausgabe: |md **Ausgabeprüfung**<br/>Zahlen belegt · Tage markiert<br/>keine Kausalaussage | {class: guard}
+}
+
+ergebnisse: "Ergebnisse" {
+  class: layer
+  style: {fill: "#f1f3f5"; stroke: "#c9cfd6"}
+  results: |md **results/**<br/>ergebnisse.csv · metrics.json<br/>evaluation_details.json | {class: box}
+  docs: |md **docs/**<br/>prognose.png · Bericht | {class: box}
+  vorlage: |md **Vorlagentext**<br/>Rückfall ohne LLM | {class: box}
+  antwort: |md **Antwort**<br/>Prognose + geprüfte Erklärung | {class: dark}
+}
+
+# Pfeile einheitlich neutral
+(** -> **)[*]: {style: {stroke: "#5f6b7a"; stroke-width: 2; font-color: "#4a5560"; font-size: 14}}
+
+# Datenfluss
+schnittstelle.nutzer -> schnittstelle.cli -> schnittstelle.anfrage
+schnittstelle.anfrage -> daten.input: gültig {style.stroke-dash: 4}
+daten.csv -> daten.staging -> daten.quali -> daten.input
+daten.input -> ml.features
+ml.features -> ml.eval
+ml.eval -> ml.modell: Modellwahl
+ml.modell -> ml.unsicher
+ml.unsicher -> genai.plausi
+genai.plausi -> genai.kontext: ok
+genai.kontext -> genai.llm -> genai.ausgabe
+genai.plausi -> ergebnisse.results
+genai.ausgabe -> ergebnisse.antwort: bestanden
+genai.ausgabe -> ergebnisse.vorlage: Verstoß {style.stroke-dash: 4}
+ergebnisse.vorlage -> ergebnisse.antwort
