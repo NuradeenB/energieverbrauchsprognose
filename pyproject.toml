@@ -1,0 +1,40 @@
+[project]
+name = "energieverbrauchsprognose"
+version = "1.0.0"
+description = "Prognose des Energieverbrauchs: 14-Tage-Prognose mit überprüfbarer LLM-Interpretation"
+requires-python = ">=3.11"
+dependencies = [
+    "duckdb>=1.1",
+    "lightgbm>=4.0",
+    "matplotlib>=3.8",
+    "pandas>=2.2",
+    "pydantic>=2.0",
+    "requests>=2.31",
+    "scikit-learn>=1.4",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.6"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-m 'not integration'"
+markers = ["integration: benötigt laufendes Ollama (pytest -m integration)"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::FutureWarning"]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]  # deutsche Typografie (–, „“) ist gewollt
