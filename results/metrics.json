@@ -1,0 +1,19 @@
+{
+  "case_id": "B",
+  "baseline": {
+    "name": "Wochentagsmittel der letzten 4 Wochen",
+    "metrics": {
+      "mae": 197.9,
+      "rmse": 342.0
+    }
+  },
+  "modell": {
+    "name": "Ridge-Regression je Gruppe (Wetter + Kalender)",
+    "metrics": {
+      "mae": 60.6,
+      "rmse": 80.4
+    }
+  },
+  "testaufteilung": "Rolling Origin mit 14-Tage-Fenstern; Training je Fenster nur mit Daten bis zum Prognosestart. Validierung (Modellauswahl, Bandkalibrierung): 19 Fenster, Starts 31.10.2024–10.07.2025. Holdout (diese Kennzahlen): 7 Fenster, Starts 24.07.2025–16.10.2025. Kennzahlen über G01 und G05, kWh pro Tag.",
+  "hinweise": "Nur Tage mit gültigem Ist-Wert (fehlende Werte und markierte Ausreißer ausgeschlossen). Gemessene statt prognostizierte Temperaturen. Wirkung eines Wetterprognosefehlers und die Unsicherheit des Prognosezeitraums siehe results/evaluation_details.json, ebenso Werte je Gruppe."
+}

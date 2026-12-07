@@ -1,0 +1,358 @@
+{
+  "modellauswahl": {
+    "kriterium": "MAE gesamt (G01+G05) auf den Validierungsfenstern; innerhalb 1 % gewinnt das einfachere Verfahren",
+    "gewaehlt": "ridge",
+    "kandidaten": {
+      "ridge": "Ridge-Regression je Gruppe (Wetter + Kalender)",
+      "lgbm": "LightGBM global (Wetter + Kalender)",
+      "lgbm_lags": "LightGBM + Verbrauchs-Lags"
+    },
+    "ergebnisse": [
+      {
+        "gruppe": "G01",
+        "verfahren": "baseline",
+        "mae": 88.3,
+        "rmse": 109.5,
+        "mape_prozent": 4.77
+      },
+      {
+        "gruppe": "G01",
+        "verfahren": "ridge",
+        "mae": 41.2,
+        "rmse": 51.1,
+        "mape_prozent": 2.24
+      },
+      {
+        "gruppe": "G01",
+        "verfahren": "lgbm",
+        "mae": 40.6,
+        "rmse": 50.1,
+        "mape_prozent": 2.19
+      },
+      {
+        "gruppe": "G01",
+        "verfahren": "lgbm_lags",
+        "mae": 46.6,
+        "rmse": 58.4,
+        "mape_prozent": 2.52
+      },
+      {
+        "gruppe": "G05",
+        "verfahren": "baseline",
+        "mae": 480.2,
+        "rmse": 624.4,
+        "mape_prozent": 24.96
+      },
+      {
+        "gruppe": "G05",
+        "verfahren": "ridge",
+        "mae": 74.1,
+        "rmse": 92.9,
+        "mape_prozent": 4.57
+      },
+      {
+        "gruppe": "G05",
+        "verfahren": "lgbm",
+        "mae": 77.1,
+        "rmse": 96.6,
+        "mape_prozent": 4.46
+      },
+      {
+        "gruppe": "G05",
+        "verfahren": "lgbm_lags",
+        "mae": 84.4,
+        "rmse": 106.5,
+        "mape_prozent": 4.85
+      },
+      {
+        "gruppe": "gesamt",
+        "verfahren": "baseline",
+        "mae": 284.6,
+        "rmse": 448.7,
+        "mape_prozent": 14.89
+      },
+      {
+        "gruppe": "gesamt",
+        "verfahren": "ridge",
+        "mae": 57.7,
+        "rmse": 75.0,
+        "mape_prozent": 3.41
+      },
+      {
+        "gruppe": "gesamt",
+        "verfahren": "lgbm",
+        "mae": 58.9,
+        "rmse": 77.0,
+        "mape_prozent": 3.33
+      },
+      {
+        "gruppe": "gesamt",
+        "verfahren": "lgbm_lags",
+        "mae": 65.5,
+        "rmse": 85.9,
+        "mape_prozent": 3.69
+      }
+    ]
+  },
+  "robustheit_validierung": [
+    {
+      "gruppe": "G01",
+      "verfahren": "ridge_alpha_0.1",
+      "mae": 41.2,
+      "rmse": 51.0,
+      "mape_prozent": 2.24
+    },
+    {
+      "gruppe": "G01",
+      "verfahren": "ridge_alpha_1",
+      "mae": 41.2,
+      "rmse": 51.1,
+      "mape_prozent": 2.24
+    },
+    {
+      "gruppe": "G01",
+      "verfahren": "ridge_alpha_10",
+      "mae": 41.6,
+      "rmse": 51.7,
+      "mape_prozent": 2.26
+    },
+    {
+      "gruppe": "G01",
+      "verfahren": "ridge_alpha_100",
+      "mae": 46.5,
+      "rmse": 57.2,
+      "mape_prozent": 2.52
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "ridge_alpha_0.1",
+      "mae": 74.1,
+      "rmse": 93.0,
+      "mape_prozent": 4.57
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "ridge_alpha_1",
+      "mae": 74.1,
+      "rmse": 92.9,
+      "mape_prozent": 4.57
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "ridge_alpha_10",
+      "mae": 74.0,
+      "rmse": 92.8,
+      "mape_prozent": 4.57
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "ridge_alpha_100",
+      "mae": 73.7,
+      "rmse": 92.9,
+      "mape_prozent": 4.59
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "ridge_alpha_0.1",
+      "mae": 57.7,
+      "rmse": 75.0,
+      "mape_prozent": 3.41
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "ridge_alpha_1",
+      "mae": 57.7,
+      "rmse": 75.0,
+      "mape_prozent": 3.41
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "ridge_alpha_10",
+      "mae": 57.8,
+      "rmse": 75.1,
+      "mape_prozent": 3.42
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "ridge_alpha_100",
+      "mae": 60.1,
+      "rmse": 77.2,
+      "mape_prozent": 3.56
+    }
+  ],
+  "validierung": [
+    {
+      "gruppe": "G01",
+      "verfahren": "baseline",
+      "mae": 88.3,
+      "rmse": 109.5,
+      "mape_prozent": 4.77
+    },
+    {
+      "gruppe": "G01",
+      "verfahren": "modell",
+      "mae": 41.2,
+      "rmse": 51.1,
+      "mape_prozent": 2.24
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "baseline",
+      "mae": 480.2,
+      "rmse": 624.4,
+      "mape_prozent": 24.96
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "modell",
+      "mae": 74.1,
+      "rmse": 92.9,
+      "mape_prozent": 4.57
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "baseline",
+      "mae": 284.6,
+      "rmse": 448.7,
+      "mape_prozent": 14.89
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "modell",
+      "mae": 57.7,
+      "rmse": 75.0,
+      "mape_prozent": 3.41
+    }
+  ],
+  "holdout": [
+    {
+      "gruppe": "G01",
+      "verfahren": "baseline",
+      "mae": 66.1,
+      "rmse": 86.0,
+      "mape_prozent": 3.9
+    },
+    {
+      "gruppe": "G01",
+      "verfahren": "modell",
+      "mae": 42.1,
+      "rmse": 51.9,
+      "mape_prozent": 2.55
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "baseline",
+      "mae": 324.2,
+      "rmse": 471.2,
+      "mape_prozent": 20.83
+    },
+    {
+      "gruppe": "G05",
+      "verfahren": "modell",
+      "mae": 78.3,
+      "rmse": 100.5,
+      "mape_prozent": 7.49
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "baseline",
+      "mae": 197.9,
+      "rmse": 342.0,
+      "mape_prozent": 12.54
+    },
+    {
+      "gruppe": "gesamt",
+      "verfahren": "modell",
+      "mae": 60.6,
+      "rmse": 80.4,
+      "mape_prozent": 5.08
+    }
+  ],
+  "band_trefferquote_holdout_gemessenes_wetter": {
+    "soll": 0.8,
+    "ist": {
+      "G01": 0.774,
+      "G02": 0.866,
+      "G03": 0.867,
+      "G04": 0.786,
+      "G05": 0.732,
+      "G06": 0.796,
+      "G07": 0.823,
+      "G08": 0.796
+    }
+  },
+  "wetter_sensitivitaet_holdout": {
+    "annahme": "Temperaturfehler normalverteilt, σ 1.0 °C (Tag 1) bis 3.5 °C (Tag 14); gleiche Abweichung für Gruppen einer Region",
+    "ergebnis": [
+      {
+        "gruppe": "G01",
+        "mae_gemessene_temperatur": 42.1,
+        "mae_mit_prognosefehler": 52.1,
+        "band_trefferquote_mit_wetterfehler": 0.774
+      },
+      {
+        "gruppe": "G02",
+        "mae_gemessene_temperatur": 37.9,
+        "mae_mit_prognosefehler": 44.6,
+        "band_trefferquote_mit_wetterfehler": 0.829
+      },
+      {
+        "gruppe": "G03",
+        "mae_gemessene_temperatur": 35.5,
+        "mae_mit_prognosefehler": 49.2,
+        "band_trefferquote_mit_wetterfehler": 0.835
+      },
+      {
+        "gruppe": "G04",
+        "mae_gemessene_temperatur": 41.4,
+        "mae_mit_prognosefehler": 47.8,
+        "band_trefferquote_mit_wetterfehler": 0.798
+      },
+      {
+        "gruppe": "G05",
+        "mae_gemessene_temperatur": 78.3,
+        "mae_mit_prognosefehler": 200.6,
+        "band_trefferquote_mit_wetterfehler": 0.732
+      },
+      {
+        "gruppe": "G06",
+        "mae_gemessene_temperatur": 74.0,
+        "mae_mit_prognosefehler": 141.5,
+        "band_trefferquote_mit_wetterfehler": 0.806
+      },
+      {
+        "gruppe": "G07",
+        "mae_gemessene_temperatur": 85.9,
+        "mae_mit_prognosefehler": 196.4,
+        "band_trefferquote_mit_wetterfehler": 0.84
+      },
+      {
+        "gruppe": "G08",
+        "mae_gemessene_temperatur": 80.7,
+        "mae_mit_prognosefehler": 157.9,
+        "band_trefferquote_mit_wetterfehler": 0.788
+      },
+      {
+        "gruppe": "gesamt",
+        "mae_gemessene_temperatur": 60.6,
+        "mae_mit_prognosefehler": 127.9,
+        "band_trefferquote_mit_wetterfehler": 0.753
+      }
+    ]
+  },
+  "unsicherheit_prognosezeitraum": {
+    "verfahren": "Monte-Carlo, 200 Läufe: gestörte Wetterprognose + gezogener Backtest-Fehler",
+    "je_gruppe": {
+      "G01": {
+        "erwarteter_fehler_kwh": 59.9,
+        "bandbreite_tag_1_kwh": 136.1,
+        "bandbreite_tag_14_kwh": 236.6
+      },
+      "G05": {
+        "erwarteter_fehler_kwh": 317.1,
+        "bandbreite_tag_1_kwh": 553.1,
+        "bandbreite_tag_14_kwh": 1563.3
+      }
+    }
+  }
+}
